@@ -1,0 +1,150 @@
+-- Query 1
+SELECT DISTINCT p.FullName
+FROM Patient p
+JOIN ClinicalActivity c ON p.IID = c.IID
+JOIN Staff s ON c.STAFF_ID = s.STAFF_ID
+WHERE s.Status = 'Active';
+
+-- Query 2
+SELECT DISTINCT s.STAFF_ID
+FROM Staff s
+WHERE s.Status = 'Active'
+   OR EXISTS (
+     SELECT 1
+     FROM ClinicalActivity c
+     JOIN Prescription p ON p.CAID = c.CAID
+     WHERE c.STAFF_ID = s.STAFF_ID
+   );
+
+-- Query 3
+SELECT DISTINCT h.HID
+FROM Hospital h
+WHERE h.City = 'Benguerir'
+UNION
+SELECT DISTINCT d.HID
+FROM Department d
+WHERE d.Specialty = 'Cardiology';
+
+-- Query 4
+SELECT d.HID
+FROM Department d
+WHERE d.Specialty IN ('Cardiology','Pediatrics')
+GROUP BY d.HID
+HAVING COUNT(DISTINCT d.Specialty) = 2;
+
+-- Query 5
+SELECT DISTINCT w.STAFF_ID
+FROM Work_in w
+WHERE NOT EXISTS (
+  SELECT 1
+  FROM Department d
+  WHERE d.HID = 1
+    AND NOT EXISTS (
+      SELECT 1
+      FROM Work_in w2
+      WHERE w2.STAFF_ID = w.STAFF_ID
+        AND w2.DEP_ID = d.DEP_ID
+    )
+);
+
+-- Query 6
+SELECT DISTINCT s.STAFF_ID
+FROM Staff s
+WHERE NOT EXISTS (
+  SELECT 1
+  FROM ClinicalActivity ca_all
+  WHERE ca_all.DEP_ID = 2
+    AND NOT EXISTS (
+      SELECT 1
+      FROM ClinicalActivity ca_s
+      WHERE ca_s.CAID = ca_all.CAID
+        AND ca_s.STAFF_ID = s.STAFF_ID
+    )
+);
+
+-- Query 7
+SELECT a.STAFF_ID AS s1, b.STAFF_ID AS s2
+FROM (
+  SELECT STAFF_ID, COUNT(*) AS cnt
+  FROM ClinicalActivity
+  GROUP BY STAFF_ID
+) a
+JOIN (
+  SELECT STAFF_ID, COUNT(*) AS cnt
+  FROM ClinicalActivity
+  GROUP BY STAFF_ID
+) b ON a.cnt > b.cnt;
+
+-- Query 8
+SELECT IID
+FROM ClinicalActivity
+GROUP BY IID
+HAVING COUNT(DISTINCT STAFF_ID) >= 2;
+
+-- Query 9
+SELECT c.CAID
+FROM ClinicalActivity c
+JOIN Department d ON c.DEP_ID = d.DEP_ID
+JOIN Hospital h ON d.HID = h.HID
+WHERE c.Date BETWEEN '2025-09-01' AND '2025-09-30'
+  AND h.City = 'Benguerir';
+
+-- Query 10
+SELECT c.STAFF_ID
+FROM Prescription p
+JOIN ClinicalActivity c ON p.CAID = c.CAID
+GROUP BY c.STAFF_ID
+HAVING COUNT(p.PID) > 1;
+
+-- Query 11
+SELECT c.IID
+FROM Appointment a
+JOIN ClinicalActivity c ON a.CAID = c.CAID
+WHERE a.Status = 'scheduled'
+GROUP BY c.IID
+HAVING COUNT(DISTINCT c.DEP_ID) > 1;
+
+-- Query 12
+SELECT s.STAFF_ID
+FROM Staff s
+WHERE NOT EXISTS (
+  SELECT 1
+  FROM ClinicalActivity c
+  JOIN Appointment a ON c.CAID = a.CAID
+  WHERE c.STAFF_ID = s.STAFF_ID
+    AND a.Status = 'scheduled'
+    AND c.Date = '2025-11-06'
+);
+
+-- Query 13
+WITH DeptCnt AS (
+  SELECT DEP_ID, COUNT(*) AS cnt
+  FROM ClinicalActivity
+  GROUP BY DEP_ID
+), GlobalAvg AS (
+  SELECT AVG(cnt) AS gavg FROM DeptCnt
+)
+SELECT d.DEP_ID
+FROM DeptCnt d
+CROSS JOIN GlobalAvg g
+WHERE d.cnt < g.gavg;
+
+-- Query 14
+SELECT STAFF_ID, IID
+FROM (
+  SELECT c.STAFF_ID, c.IID, COUNT(*) AS cnt,
+         RANK() OVER (PARTITION BY c.STAFF_ID ORDER BY COUNT(*) DESC) AS rnk
+  FROM ClinicalActivity c
+  JOIN Appointment a ON c.CAID = a.CAID
+  WHERE a.Status = 'completed'
+  GROUP BY c.STAFF_ID, c.IID
+) t
+WHERE rnk = 1;
+
+-- Query 15
+SELECT c.IID
+FROM ClinicalActivity c
+JOIN Emergency e ON c.CAID = e.CAID
+WHERE c.Date BETWEEN '2024-01-01' AND '2024-12-31'
+GROUP BY c.IID
+HAVING COUNT(*) >= 3;
